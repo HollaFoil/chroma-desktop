@@ -62,3 +62,30 @@ hl.window_rule({
 -- players, where flicker has been reported on NVIDIA; AMD is fine either
 -- way. Set to 0 if a game shows glitches or a black screen in fullscreen.
 hl.config({ render = { direct_scanout = 2 } })
+
+-- Wine and Proton take a game's resolution list from the X11 *primary*
+-- display, and Xwayland never marks one. Wine then falls back to the first
+-- output it was told about, which is whichever connector the kernel happened
+-- to enumerate first: after a GPU swap that was the 1080p side monitor, and
+-- Rocket League offered nothing above 1920x1080 while sitting on the 2K one.
+-- So mark the owner of workspace 1 (Settings > Displays' primary, through
+-- lib/workspaces.lua) as the RandR primary. Setting primary is one of the few
+-- things xrandr may do against Xwayland; mode changes are refused.
+--
+-- Needs xorg-xrandr (packages.txt [optional]); a machine without it skips this
+-- quietly. Re-done on reload, since Settings > Displays changes the primary
+-- through one, and when a monitor comes back, since Xwayland recreates its
+-- output then and the primary flag goes with the old one.
+local function mark_x_primary()
+    local primary = require("lib.workspaces").map()[1]
+    if not primary then return end
+    -- Hyprland starts Xwayland lazily, on the first client: right after
+    -- hyprland.start that first client is this xrandr, so poll a little.
+    hl.exec_cmd(string.format(
+        "command -v xrandr >/dev/null || exit 0; for _ in $(seq 20); do "
+        .. "xrandr --output '%s' --primary 2>/dev/null && exit 0; sleep 0.5; done",
+        primary))
+end
+hl.on("hyprland.start",   mark_x_primary)
+hl.on("config.reloaded",  mark_x_primary)
+hl.on("monitor.added",    mark_x_primary)

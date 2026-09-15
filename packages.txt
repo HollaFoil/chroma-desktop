@@ -75,6 +75,7 @@ profile-sync-daemon          # not part of the dotfiles; on the reference machin
 greetd                       # login manager; runs the shell's greeter (quickshell from [core]). ./greeter installs and enables it
 xsettingsd                   # GTK theme/icons/cursor for Xwayland apps (Steam, JetBrains); xsettingsd.service is hooked into hyprland-session.target by bootstrap
 mangohud                     # frame-time HUD for games (MANGOHUD=1 %command%); Shift_L+F2 logs a CSV that framelog turns into a spike report
+xorg-xrandr                  # marks the primary monitor as the X11 primary too, so Wine/Proton games list its resolutions instead of the first output's (conf/games.lua)
 
 [aur]
 mpv-modernz-git              # mpv OSC: title, rounded seekbar, centred play/skip, sub/audio buttons; colours via matugen (templates/modernz.conf)
