@@ -73,19 +73,26 @@ hl.config({ render = { direct_scanout = 2 } })
 -- things xrandr may do against Xwayland; mode changes are refused.
 --
 -- Needs xorg-xrandr (packages.txt [optional]); a machine without it skips this
--- quietly. Re-done on reload, since Settings > Displays changes the primary
--- through one, and when a monitor comes back, since Xwayland recreates its
--- output then and the primary flag goes with the old one.
+-- quietly. config.reloaded also fires for the very first config load, before
+-- Xwayland exists and before DISPLAY is in the environment (hyprland.log:
+-- the command runs right after "Creating the EventManager"), so the shell
+-- side waits up to 30 s and finds the display through /tmp/.X11-unix itself.
+-- Re-done on reload, since Settings > Displays changes the primary through
+-- one, and when a monitor comes back, since Xwayland recreates its output
+-- then and the primary flag goes with the old one.
 local function mark_x_primary()
     local primary = require("lib.workspaces").map()[1]
     if not primary then return end
-    -- Hyprland starts Xwayland lazily, on the first client: right after
-    -- hyprland.start that first client is this xrandr, so poll a little.
     hl.exec_cmd(string.format(
-        "command -v xrandr >/dev/null || exit 0; for _ in $(seq 20); do "
-        .. "xrandr --output '%s' --primary 2>/dev/null && exit 0; sleep 0.5; done",
+        "command -v xrandr >/dev/null || exit 0; "
+        .. "for _ in $(seq 60); do "
+        ..   "for s in ${DISPLAY:+env} /tmp/.X11-unix/X*; do "
+        ..     "if [ \"$s\" = env ]; then d=\"$DISPLAY\"; else d=\":${s##*/X}\"; fi; "
+        ..     "DISPLAY=\"$d\" xrandr --output '%s' --primary >/dev/null 2>&1 && exit 0; "
+        ..   "done; "
+        ..   "sleep 0.5; "
+        .. "done",
         primary))
 end
-hl.on("hyprland.start",   mark_x_primary)
-hl.on("config.reloaded",  mark_x_primary)
-hl.on("monitor.added",    mark_x_primary)
+hl.on("config.reloaded", mark_x_primary)
+hl.on("monitor.added",   mark_x_primary)
