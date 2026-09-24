@@ -79,7 +79,15 @@ hl.config({ render = { direct_scanout = 2 } })
 -- side waits up to 30 s and finds the display through /tmp/.X11-unix itself.
 -- Re-done on reload, since Settings > Displays changes the primary through
 -- one, and when a monitor comes back, since Xwayland recreates its output
--- then and the primary flag goes with the old one.
+-- then and the primary flag goes with the old one. That happens more than
+-- one would think: the 2K monitor drops off and back every half hour or so
+-- while the displays are off overnight (the shell logs a null screen each
+-- time), and every drop cleared the flag.
+--
+-- Success is checked by reading the flag back, not by xrandr's exit status:
+-- for an output it does not know yet xrandr says "not found; ignoring" and
+-- exits 0, which is exactly the race with monitor.added, where Hyprland has
+-- the monitor a moment before Xwayland has the output.
 local function mark_x_primary()
     local primary = require("lib.workspaces").map()[1]
     if not primary then return end
@@ -88,11 +96,42 @@ local function mark_x_primary()
         .. "for _ in $(seq 60); do "
         ..   "for s in ${DISPLAY:+env} /tmp/.X11-unix/X*; do "
         ..     "if [ \"$s\" = env ]; then d=\"$DISPLAY\"; else d=\":${s##*/X}\"; fi; "
-        ..     "DISPLAY=\"$d\" xrandr --output '%s' --primary >/dev/null 2>&1 && exit 0; "
+        ..     "DISPLAY=\"$d\" xrandr --output '%s' --primary >/dev/null 2>&1; "
+        ..     "DISPLAY=\"$d\" xrandr --query 2>/dev/null | grep -q '^%s connected primary' && exit 0; "
         ..   "done; "
         ..   "sleep 0.5; "
         .. "done",
-        primary))
+        primary, primary))
 end
 hl.on("config.reloaded", mark_x_primary)
 hl.on("monitor.added",   mark_x_primary)
+
+-- CS2 stretched 4:3. CS2 on Linux has no exclusive-fullscreen mode any more
+-- (only Fullscreen Windowed), so a 4:3 pick renders letterboxed inside the
+-- native frame. csgo-vulkan-fix lies to the window about the monitor size:
+-- launch CS2 windowed at the 4:3 size and the plugin stretches it over the
+-- whole output once you fullscreen it with the compositor bind.
+--
+--   Steam launch options:  -vulkan -window -w 1920 -h 1440 -vulkan
+--   in game: aspect 4:3, 1920x1440 (4:3 at 1440p), then SUPER fullscreen.
+--
+-- The plugin is a built binary, not tracked here. hyprpm wants sudo for its
+-- state store, so it is built by hand from hyprwm/hyprland-plugins against the
+-- installed hyprland headers (~/.local/src/hyprland-plugins/rebuild), and has
+-- to be rebuilt after every Hyprland update (the API hash must match). Missing
+-- .so => the block is skipped and everything else keeps working.
+-- https://github.com/hyprwm/hyprland-plugins/tree/main/csgo-vulkan-fix
+local VKFIX = os.getenv("HOME") .. "/.local/lib/hyprland/plugins/csgo-vulkan-fix.so"
+local vkfix_so = io.open(VKFIX, "r")
+if vkfix_so then
+    vkfix_so:close()
+    -- load is idempotent across `hyprctl reload`; pcall so a stale build after
+    -- a Hyprland update only costs the stretch, not the config.
+    local ok, err = pcall(hl.plugin.load, VKFIX)
+    if ok and hl.plugin.csgo_vulkan_fix then
+        hl.config({ plugin = { csgo_vulkan_fix = { fix_mouse = true } } })
+        hl.plugin.csgo_vulkan_fix.vkfix_app({ app = "cs2", w = 1920, h = 1440 })
+    else
+        hl.notification.create({ text = "games.lua: csgo-vulkan-fix not loaded (rebuild?): " .. tostring(err), timeout = 8000 })
+    end
+end
