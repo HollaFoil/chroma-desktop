@@ -18,7 +18,8 @@ OverlayWindow {
     onDismissed: if (Popups.screen === modelData) Popups.close()
 
     readonly property var panels: ({
-        launcher: launcherComp, audio: audioComp, network: networkComp, tray: trayComp, calendar: calendarComp, record: recordComp
+        launcher: launcherComp, audio: audioComp, network: networkComp, tray: trayComp, calendar: calendarComp, record: recordComp,
+        chip: chipComp
     })
     Component { id: launcherComp; LauncherMenu {} }
     Component { id: audioComp; AudioPanel {} }
@@ -26,6 +27,7 @@ OverlayWindow {
     Component { id: trayComp; TrayMenu {} }
     Component { id: calendarComp; Calendar {} }
     Component { id: recordComp; RecordPanel {} }
+    Component { id: chipComp; ChipPanel {} }
 
     Card {
         minWidth: Popups.current === "calendar" || Popups.current === "tray" ? 0 : Tokens.popupMinWidth
