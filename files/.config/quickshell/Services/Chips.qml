@@ -9,10 +9,11 @@ import Quickshell.Io
 // whose pid is gone is hidden. Read every 2 s, every second while a panel is open.
 //
 // A chip with a `panel` opens it on click (right click runs `click`):
-//   { title, glyph, note, sections: [{ title, pick: [option], rows: [row] }] }
+//   { title, glyph, note, sections: [{ title, actions: [action], pick: [option], rows: [row] }] }
 //   option: { text, on, run }      one pill of a picker; `on` marks the current one
 //   row: { glyph, text, sub, right, wrap, dim, active, run, open, actions: [action] }
-//   action: { text, run, open, confirm }   a small pill; `confirm` wants a second click
+//   action: { text, run, open, confirm }   a small pill (a row's, or on a section's title
+//                                          line); `confirm` wants a second click
 // `run` is a shell command. With `open` it shows something elsewhere (a window,
 // a log) and the panel closes; otherwise it changes state and the chips are
 // read again when it exits.

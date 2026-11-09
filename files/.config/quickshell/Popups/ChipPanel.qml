@@ -27,16 +27,26 @@ ColumnLayout {
             required property int index
             readonly property var options: modelData.pick || []
             readonly property var rows: modelData.rows || []
+            readonly property var actions: modelData.actions || []
             Layout.fillWidth: true
             spacing: 2
 
             Divider { Layout.fillWidth: true; visible: section.rows.length > 0 && section.index > 0 }
-            Label {
-                visible: section.rows.length > 0 && text !== ""
-                text: section.modelData.title || ""
-                size: Tokens.fontSizeTiny
-                dim: true
-                leftPadding: Tokens.sp2
+            RowLayout {
+                visible: section.rows.length > 0 && (section.modelData.title || section.actions.length > 0)
+                Layout.fillWidth: true
+                Layout.rightMargin: Tokens.sp2
+                Label {
+                    text: section.modelData.title || ""
+                    size: Tokens.fontSizeTiny
+                    dim: true
+                    leftPadding: Tokens.sp2
+                    Layout.fillWidth: true
+                }
+                Repeater {
+                    model: section.actions
+                    ChipAction { required property var modelData; action: modelData }
+                }
             }
             RowLayout {
                 visible: section.options.length > 0
