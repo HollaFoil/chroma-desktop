@@ -12,7 +12,7 @@ local menu        = "qs ipc call launcher toggle"
 
 local mainMod = "SUPER" -- Sets "Windows" key as main modifier
 
-A.categories({ "Apps", "Windows", "Workspaces", "Utilities", "Session", "Media" })
+A.categories({ "Apps", "Windows", "Workspaces", "Utilities", "While drawing", "Session", "Media" })
 
 ------------------
 ----   APPS   ----
@@ -195,6 +195,15 @@ A.define({ id = "util.replay", name = "Save instant replay", category = "Utiliti
            keys = { mainMod .. " + G" }, run = hl.dsp.exec_cmd("qs ipc call record saveReplay") })
 A.define({ id = "util.clips", name = "Clips (watch, cut, send to Discord)", category = "Utilities",
            keys = { mainMod .. " + SHIFT + G" }, run = hl.dsp.exec_cmd("qs ipc call clips toggle") })
+-- Screen ink (Services/Draw.qml), for coaching over a game: draw on the
+-- monitor under the pointer, then back to the game with the ink left on top.
+-- Universal, so the same keys work inside the draw submap.
+local function ink(name) return hl.dsp.global("quickshell:draw." .. name) end
+A.define({ id = "util.draw", name = "Draw on screen (toggle; the ink stays)", category = "Utilities",
+           keys = { mainMod .. " + D" }, flags = { submap_universal = true }, run = ink("toggle") })
+A.define({ id = "util.draw_clear", name = "Clear the screen ink", category = "Utilities",
+           keys = { mainMod .. " + SHIFT + D" }, flags = { submap_universal = true }, run = ink("clearAll") })
+
 A.define({ id = "util.notifications", name = "Toggle notification panel", category = "Utilities",
            keys = { mainMod .. " + SHIFT + N" }, run = hl.dsp.exec_cmd("qs ipc call notifs toggle") })
 A.define({ id = "util.clipboard", name = "Clipboard history", category = "Utilities",
@@ -205,6 +214,42 @@ A.define({ id = "util.settings", name = "Settings", category = "Utilities",
            keys = { mainMod .. " + comma" }, run = hl.dsp.exec_cmd("qs ipc call settings toggle") })
 A.define({ id = "util.cheatsheet", name = "This cheatsheet", category = "Utilities",
            keys = { mainMod .. " + slash" }, run = hl.dsp.exec_cmd("qs ipc call cheatsheet toggle") })
+
+------------------------
+----  WHILE DRAWING ----
+------------------------
+
+-- The shell enters the "draw" submap while drawing (SUPER + D). The ink layer
+-- never takes the keyboard from a game if it can help it, so these keys reach
+-- the ink through Hyprland; any key not bound here still goes to the focused
+-- window. Defaults sit on the left hand, next to the mouse. Escape leaves the
+-- submap itself, so it gets out even when the shell is gone.
+local drawing = "While drawing"
+local function draw(id, name, keys, flags)
+    A.define({ id = "draw." .. id, name = name, category = drawing, keys = keys, flags = flags,
+               submap = "draw", cheatsheet = false, run = ink(id) })
+end
+A.define({ id = "draw.done", name = "Stop drawing (the ink stays)", category = drawing,
+           keys = { "Escape" }, submap = "draw", cheatsheet = false,
+           run = function()
+               hl.dispatch(hl.dsp.submap("reset"))
+               hl.dispatch(ink("done"))
+           end })
+draw("brush",   "Brush",                 { "B" })
+draw("arrow",   "Arrow",                 { "A" })
+draw("line",    "Line",                  { "R" })
+draw("circle",  "Circle",                { "C" })
+draw("square",  "Square",                { "S" })
+draw("eraser",  "Eraser (whole strokes)", { "E" })
+draw("undo",    "Undo",                  { "CTRL + Z" }, { repeating = true })
+draw("redo",    "Redo",                  { "CTRL + SHIFT + Z", "CTRL + Y" }, { repeating = true })
+draw("wipe",    "Clear this monitor",    { "X", "Delete" })
+draw("thinner", "Thinner",               { "Q", "bracketleft" })
+draw("thicker", "Thicker",               { "W", "bracketright" })
+-- in Services/Draw.qml's inks order
+for i, name in ipairs({ "blue", "orange", "white", "black", "theme primary", "theme secondary", "theme tertiary" }) do
+    draw("ink" .. i, "Ink: " .. name, { tostring(i) })
+end
 
 -----------------
 ----  SESSION ----

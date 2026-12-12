@@ -32,6 +32,7 @@ ShellRoot {
             OsdWindow { modelData: perScreen.modelData; allScreens: shell.screens }
             VideoWallpaper { modelData: perScreen.modelData }
             DesktopLayer { modelData: perScreen.modelData }
+            DrawLayer { modelData: perScreen.modelData }
         }
     }
 
@@ -85,6 +86,15 @@ ShellRoot {
         function volume(): void { const s = Audio.defaultSink; Osd.armed = true; Osd.show("volume", Audio.speakerIcon(Audio.pct(s), s && s.audio && s.audio.muted), Math.min(1, s && s.audio ? s.audio.volume : 0), s && s.audio ? s.audio.muted : false) }
     }
     IpcHandler { target: "overlays"; function dismiss(): void { Overlays.dismissAll() } }
+    IpcHandler {
+        target: "draw"
+        function toggle(): void { Draw.toggle() }
+        function stop(): void { Draw.stop() }
+        function clear(): void { Draw.clearAll() }
+        function undo(): void { Draw.undo() }
+        function redo(): void { Draw.redo() }
+        function drawing(): bool { return Draw.active }
+    }
     IpcHandler { target: "launcher"; function toggle(): void { launcherLoader.item.toggle() } }
     IpcHandler { target: "clip"; function toggle(): void { clipLoader.item.toggle() } }
     IpcHandler {

@@ -105,7 +105,8 @@ PageBody {
         if (index === null || index === undefined) keys.push(combo); else keys[index] = combo
         saveKeys(action, keys)
         const used = expanded(Object.assign({}, action, { keys: [combo] }))
-        const clashes = Binds.actions.filter(o => o.id !== action.id && expanded(o).some(c => used.indexOf(c) >= 0)).map(o => o.name)
+        // the draw submap's plain letters only meet binds of the same submap
+        const clashes = Binds.actions.filter(o => o.id !== action.id && (o.submap ?? "") === (action.submap ?? "") && expanded(o).some(c => used.indexOf(c) >= 0)).map(o => o.name)
         if (clashes.length) { status = combo + " is also bound to: " + clashes.join(", ") + " (both will run)"; statusError = true }
     }
 

@@ -18,6 +18,7 @@
 --       flags    = { repeating = true },              -- optional, passed to hl.bind
 --       cheatsheet = true,                            -- optional, default true
 --       keys_label = "SUPER + LMB drag",              -- optional cheatsheet text
+--       submap   = "draw",                            -- optional: bound only inside that submap
 --   })
 --
 -- A parametrised action is one row that expands to a bind per param; its keys
@@ -119,7 +120,9 @@ function M.bind_all()
         a.effective_keys = o.keys or a.keys
         a.effective_cheatsheet = a.cheatsheet
         if o.cheatsheet ~= nil then a.effective_cheatsheet = o.cheatsheet end
+    end
 
+    local function bind(a)
         for _, key in ipairs(a.effective_keys) do
             local targets = {}
             if a.params then
@@ -137,6 +140,22 @@ function M.bind_all()
                 if not ok then failed[#failed + 1] = a.id .. " [" .. t[1] .. "]: " .. tostring(err) end
             end
         end
+    end
+
+    -- A submap's binds have to be made inside its define_submap.
+    local submaps, order = {}, {}
+    for _, a in ipairs(M.list) do
+        if a.submap then
+            if not submaps[a.submap] then submaps[a.submap] = {}; order[#order + 1] = a.submap end
+            table.insert(submaps[a.submap], a)
+        else
+            bind(a)
+        end
+    end
+    for _, name in ipairs(order) do
+        hl.define_submap(name, function()
+            for _, a in ipairs(submaps[name]) do bind(a) end
+        end)
     end
     if #failed > 0 then
         notify("keybinds: " .. table.concat(failed, "; "))
@@ -239,7 +258,7 @@ function M.export()
             cheatsheet = a.effective_cheatsheet,
             keys_label = a.keys_label, params_label = a.params_label,
             parametrised = a.params ~= nil, param_keys = param_keys,
-            custom = a.custom or false, command = a.command,
+            custom = a.custom or false, command = a.command, submap = a.submap,
         }
     end
     os.execute("mkdir -p '" .. CACHE .. "'")

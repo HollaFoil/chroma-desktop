@@ -128,6 +128,14 @@ for _, r in ipairs({
     })
 end
 
+-- Screen ink (SUPER + D, Overlays/DrawLayer.qml): drawn over games, so no
+-- blur behind it and no animation when it maps or goes.
+hl.layer_rule({
+    name    = "qs-draw",
+    match   = { namespace = "^qs-draw$" },
+    no_anim = true,
+})
+
 -- Viewers float in the middle of the screen at a comfortable size instead of
 -- taking a tile: swayimg (images) and mpv (video; autofit in mpv.conf keeps
 -- the aspect ratio inside this box). Fully opaque, declared after
