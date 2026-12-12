@@ -86,9 +86,12 @@ seed .config/hypr/hypridle.conf
 # discord (vesktop)
 .config/matugen/templates/discord.css
 
-# spotify (spicetify)
+# spotify (spicetify; the launcher config picks its Pulse audio driver,
+# media-fade gives play / pause the fades that driver lacks)
 .config/matugen/templates/spicetify-color.ini
 .config/spicetify/Themes/Text/user.css
+.config/spotify-launcher.conf
+.local/bin/media-fade
 
 # firefox (matugenfox)
 .config/matugen/templates/firefox-colors.css

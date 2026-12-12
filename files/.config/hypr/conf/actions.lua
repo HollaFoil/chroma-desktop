@@ -239,11 +239,14 @@ A.define({ id = "media.brightness_down", name = "Brightness down", category = "M
            keys = { "XF86MonBrightnessDown" }, flags = media,
            run = hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%-") })
 
--- Requires playerctl
+-- Requires playerctl. Spotify first, like the bar's transport: a bare playerctl
+-- takes the first player, often a browser tab
+local player = "playerctl -p spotify,%any "
 A.define({ id = "media.next", name = "Next track", category = "Media", cheatsheet = false,
-           keys = { "XF86AudioNext" }, flags = { locked = true }, run = hl.dsp.exec_cmd("playerctl next") })
+           keys = { "XF86AudioNext" }, flags = { locked = true }, run = hl.dsp.exec_cmd(player .. "next") })
+-- media-fade fades Spotify in and out, and toggles any other player plainly
 A.define({ id = "media.play_pause", name = "Play / pause", category = "Media", cheatsheet = false,
            keys = { "XF86AudioPause", "XF86AudioPlay" }, flags = { locked = true },
-           run = hl.dsp.exec_cmd("playerctl play-pause") })
+           run = hl.dsp.exec_cmd(HOME .. "/.local/bin/media-fade") })
 A.define({ id = "media.previous", name = "Previous track", category = "Media", cheatsheet = false,
-           keys = { "XF86AudioPrev" }, flags = { locked = true }, run = hl.dsp.exec_cmd("playerctl previous") })
+           keys = { "XF86AudioPrev" }, flags = { locked = true }, run = hl.dsp.exec_cmd(player .. "previous") })

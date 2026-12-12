@@ -15,7 +15,8 @@ Singleton {
     readonly property string label: (artist && title) ? artist + " — " + title : (title || artist)
     readonly property bool stopped: !present || (!title && !artist)
 
-    function playPause() { if (present && player.canTogglePlaying) player.togglePlaying() }
+    // ~/.local/bin/media-fade fades Spotify in and out (its Pulse driver has no fades)
+    function playPause() { if (present) Proc.run([Quickshell.env("HOME") + "/.local/bin/media-fade"]) }
     function next() { if (present && player.canGoNext) player.next() }
     function previous() { if (present && player.canGoPrevious) player.previous() }
     readonly property bool volumeSupported: present && player.volumeSupported

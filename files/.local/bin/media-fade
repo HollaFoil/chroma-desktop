@@ -1,0 +1,39 @@
+#!/bin/bash
+# media-fade - play / pause for the media keys and the bar, with a short fade
+# on Spotify. Spotify runs on its Pulse driver (~/.config/spotify-launcher.conf),
+# which starts and stops dead: its own fades belong to its native PipeWire
+# driver, which also replays stale audio before every fade-in. So the fade is
+# done here, on the stream's master volume - not the per-app volume, which is
+# Spotify's own slider. Other players just toggle.
+set -uo pipefail
+
+# one at a time: a second press during a fade does nothing
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/media-fade.lock"
+flock -n 9 || exit 0
+
+status=$(playerctl -p spotify status 2>/dev/null)
+node=$(pw-dump | jq -r 'first(.[] | select(.type == "PipeWire:Interface:Node"
+    and (.info.props["application.name"] // "" | ascii_downcase) == "spotify"
+    and .info.props["media.class"] == "Stream/Output/Audio") | .id)')
+# no Spotify, or no stream yet (the first play after launch)
+if [[ -z "$status" || -z "$node" ]]; then
+    exec playerctl -p spotify,%any play-pause 9>&-
+fi
+
+vol() { pw-cli set-param "$node" Props "{ volume: $1 }" >/dev/null 2>&1; }
+# cubic steps sound even; about one graph cycle each
+ramp() { for v in "$@"; do vol "$v"; sleep 0.015; done; }
+corked() { pactl -f json list sink-inputs | jq -e 'any(.[]; .properties["application.name"] == "spotify" and .corked)' >/dev/null; }
+
+if [[ "$status" == Playing ]]; then
+    ramp 0.729 0.512 0.343 0.216 0.125 0.064 0.027 0.008 0
+    playerctl -p spotify pause 9>&-
+    # back to full once it is quiet, so a saved stream state is never silent
+    sleep 0.1
+    vol 1
+else
+    vol 0
+    playerctl -p spotify play 9>&-
+    for _ in $(seq 25); do corked || break; sleep 0.02; done
+    ramp 0.001 0.008 0.027 0.064 0.125 0.216 0.343 0.512 0.729 1
+fi

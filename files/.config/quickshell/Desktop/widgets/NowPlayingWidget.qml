@@ -36,7 +36,7 @@ RowLayout {
             visible: root.controls && root.player !== null
             spacing: 2
             IconButton { glyph: "󰒮"; small: true; onClicked: if (root.player.canGoPrevious) root.player.previous() }
-            IconButton { glyph: root.player && root.player.isPlaying ? "󰏤" : "󰐊"; small: true; onClicked: if (root.player.canTogglePlaying) root.player.togglePlaying() }
+            IconButton { glyph: root.player && root.player.isPlaying ? "󰏤" : "󰐊"; small: true; onClicked: if (root.player === Media.player) Media.playPause(); else if (root.player.canTogglePlaying) root.player.togglePlaying() }
             IconButton { glyph: "󰒭"; small: true; onClicked: if (root.player.canGoNext) root.player.next() }
             Item { Layout.fillWidth: true }
             Label { text: root.player ? root.player.identity : ""; size: Tokens.fontSizeTiny; dim: true }
