@@ -115,11 +115,17 @@ PanelWindow {
                     clip: true
                     Image {
                         anchors.fill: parent
-                        source: "file://" + win.walls[slotItem.wallIndex]
+                        source: Wallpapers.preview(win.walls[slotItem.wallIndex])
                         sourceSize.width: 640; sourceSize.height: 360
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         cache: true
+                    }
+                    VideoBadge {
+                        visible: Wallpapers.isVideo(win.walls[slotItem.wallIndex])
+                        scale: 1.4 * Math.sqrt(slotItem.width / win.centerW)
+                        transformOrigin: Item.BottomRight
+                        anchors { right: parent.right; bottom: parent.bottom; margins: 10 }
                     }
                 }
                 MouseArea {

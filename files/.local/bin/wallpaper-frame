@@ -1,0 +1,24 @@
+#!/bin/bash
+# wallpaper-frame <video>... — print a still of each video, one line per
+# argument (empty when ffmpeg cannot read it).
+#
+# The still stands in for a video wallpaper wherever a picture is needed:
+# awww under the playing video, matugen's palette, the lock screen and the
+# greeter, the previews in the wallpaper strip and Settings. Cached by path,
+# size and mtime, so a replaced file gets a new still.
+set -uo pipefail
+
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/wallpaper-frames"
+mkdir -p "$cache"
+
+for v in "$@"; do
+    v="$(realpath "$v")"
+    if [[ ! -f "$v" ]]; then echo; continue; fi
+    out="$cache/$(stat -c '%n %s %Y' "$v" | sha1sum | cut -c1-16).jpg"
+    if [[ ! -s "$out" ]]; then
+        # thumbnail= picks the most typical of the first frames, so a fade in from black does not make the palette black
+        nice -n 19 ffmpeg -nostdin -v error -y -threads 4 -i "$v" -vf thumbnail=120 -frames:v 1 -q:v 2 "$out.part.jpg" \
+            && mv "$out.part.jpg" "$out"
+    fi
+    if [[ -s "$out" ]]; then echo "$out"; else echo; fi
+done

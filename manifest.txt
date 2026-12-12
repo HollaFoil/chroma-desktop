@@ -41,6 +41,7 @@ seed .config/hypr/hypridle.conf
 # scripts
 .local/bin/gen-monitors
 .local/bin/setwall
+.local/bin/wallpaper-frame
 .local/bin/gen-ohmyposh-template
 .local/bin/remote-desktop
 .local/bin/snip

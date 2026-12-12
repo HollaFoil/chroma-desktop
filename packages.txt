@@ -77,8 +77,8 @@ greetd                       # login manager; runs the shell's greeter (quickshe
 xsettingsd                   # GTK theme/icons/cursor for Xwayland apps (Steam, JetBrains); xsettingsd.service is hooked into hyprland-session.target by bootstrap
 mangohud                     # frame-time HUD for games (MANGOHUD=1 %command%); Shift_L+F2 logs a CSV that framelog turns into a spike report
 gpu-screen-recorder          # the record panel's recorder (per-app audio) and instant replay (SUPER+G); wf-recorder otherwise, without replay
-ffmpeg                       # clip-export: cuts clips and fits them to Discord's upload limit; the Clips window's thumbnails
-qt6-multimedia-ffmpeg        # video playback in the Clips window (SUPER+SHIFT+G)
+ffmpeg                       # clip-export: cuts clips and fits them to Discord's upload limit; the Clips window's thumbnails; video wallpapers' stills (wallpaper-frame)
+qt6-multimedia-ffmpeg        # video playback in the Clips window (SUPER+SHIFT+G) and video wallpapers
 xorg-xrandr                  # marks the primary monitor as the X11 primary too, so Wine/Proton games list its resolutions instead of the first output's (conf/games.lua)
 
 [aur]

@@ -10,7 +10,7 @@ export PATH="$HOME/.local/bin:$HOME/.spicetify:$PATH"
 WALL="${1:-}"
 
 if [[ -z "$WALL" ]]; then
-    echo "usage: setwall <path-to-image>" >&2
+    echo "usage: setwall <path-to-image-or-video>" >&2
     exit 1
 fi
 
@@ -22,12 +22,30 @@ if [[ ! -f "$WALL" ]]; then
     exit 1
 fi
 
+# A video plays in the shell (Desktop/VideoWallpaper.qml); a still of it
+# stands in everywhere else a picture is needed.
+STILL="$WALL"
+case "${WALL,,}" in
+    *.mp4|*.mkv|*.webm|*.mov|*.m4v)
+        STILL="$(wallpaper-frame "$WALL")"
+        if [[ -z "$STILL" ]]; then
+            echo "setwall: cannot read a frame from $WALL" >&2
+            exit 1
+        fi
+        ;;
+esac
+
+# The shell reads which wallpaper is on, and whether to play it, from here.
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/quickshell"
+mkdir -p "$STATE"
+printf '%s\n' "$WALL" > "$STATE/wallpaper"
+
 # The wallpaper daemon is optional: matugen still recolours everything else
 # if it is not running (or not installed), the picture just does not change.
 if command -v awww >/dev/null 2>&1; then
-    awww img "$WALL" || echo "setwall: awww failed (is awww-daemon running?)" >&2
+    awww img "$STILL" || echo "setwall: awww failed (is awww-daemon running?)" >&2
 fi
-matugen image "$WALL" -m dark --source-color-index 0
+matugen image "$STILL" -m dark --source-color-index 0
 
 # Prompt colours, only for oh-my-posh users who have the source theme in place.
 if command -v oh-my-posh >/dev/null 2>&1 && [[ -f ~/.config/oh-my-posh/themes/agnoster.omp.json ]]; then

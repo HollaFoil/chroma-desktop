@@ -27,6 +27,9 @@ Same desktop, four wallpapers:
 The shell is one Quickshell config: bar, launcher (`SUPER+R`), keybind
 cheatsheet (`SUPER+/`), wallpaper strip (`SUPER+W`), notifications, clipboard
 history, OSD, a Settings app, the lock screen and the login screen.
+A wallpaper can also be a video (mp4, mkv, webm, mov): the shell plays it
+silently, pauses it under fullscreen windows and while locked, and the palette
+comes from a still of it.
 
 | Launcher | Cheatsheet |
 |---|---|

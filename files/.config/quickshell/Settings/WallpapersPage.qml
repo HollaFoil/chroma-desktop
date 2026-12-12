@@ -13,7 +13,7 @@ PageBody {
     headerItems: [ Pill { text: "Open strip" + (root.stripKeys.length ? "  (" + Binds.prettyCombo(root.stripKeys[0]) + ")" : ""); small: true
                           onClicked: { Overlays.settingsToggle(); Overlays.toggleWallStrip() } } ]
     Component.onCompleted: Wallpapers.refresh()
-    status: Wallpapers.files.length === 0 ? "no images in " + Wallpapers.dir : ""
+    status: Wallpapers.files.length === 0 ? "no images or videos in " + Wallpapers.dir : ""
 
     GridLayout {
         columns: 4
@@ -38,7 +38,7 @@ PageBody {
                         Image {
                             id: img
                             anchors.fill: parent
-                            source: "file://" + tile.modelData
+                            source: Wallpapers.preview(tile.modelData)
                             sourceSize.width: 400; sourceSize.height: 225
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
@@ -48,6 +48,7 @@ PageBody {
                         // rounded corners without a shader effect: clip the image inside a rounded rectangle
                         Rectangle { anchors.fill: parent; radius: Tokens.rXs; color: Colors.surfaceContainerHigh; clip: true
                             Image { anchors.fill: parent; source: img.source; sourceSize: img.sourceSize; fillMode: Image.PreserveAspectCrop; asynchronous: true } }
+                        VideoBadge { visible: Wallpapers.isVideo(tile.modelData); anchors { right: parent.right; bottom: parent.bottom; margins: 6 } }
                     }
                     Label { text: Wallpapers.stem(tile.modelData); size: Tokens.fontSizeMicro; regular: true; horizontalAlignment: Text.AlignHCenter; color: tile.current ? Colors.primary : Colors.surfaceVariantFg; Layout.fillWidth: true }
                 }

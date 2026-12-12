@@ -30,6 +30,7 @@ ShellRoot {
             PopupHost { modelData: perScreen.modelData }
             Toasts { modelData: perScreen.modelData; allScreens: shell.screens }
             OsdWindow { modelData: perScreen.modelData; allScreens: shell.screens }
+            VideoWallpaper { modelData: perScreen.modelData }
             DesktopLayer { modelData: perScreen.modelData }
         }
     }
