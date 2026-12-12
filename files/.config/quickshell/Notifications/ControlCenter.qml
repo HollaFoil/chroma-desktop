@@ -78,7 +78,8 @@ OverlayWindow {
                                 // the glyph shows the current state; the button is lit while sound is on
                                 { glyph: (win.sink && win.sink.audio && win.sink.audio.muted) ? "󰝟" : "󰕾", on: !(win.sink && win.sink.audio && win.sink.audio.muted), run: () => Audio.toggleMute(win.sink) },
                                 { glyph: (win.source && win.source.audio && win.source.audio.muted) ? "󰍭" : "󰍬", on: !(win.source && win.source.audio && win.source.audio.muted), run: () => Audio.toggleMute(win.source) },
-                                { glyph: "󰹑", on: false, run: () => { win.isOpen = false; Proc.detach('grim -g "$(slurp)" - | wl-copy') } },
+                                // the snip editor freezes the screen at once: give the centre time to fade out of the shot
+                                { glyph: "󰹑", on: false, run: () => { win.isOpen = false; Proc.detach('sleep 0.35; exec "$HOME/.local/bin/snip"') } },
                                 { glyph: "󰌾", on: false, run: () => { win.isOpen = false; Lock.lock() } },
                                 { glyph: "󰐥", on: false, danger: true, run: () => Proc.detach("systemctl poweroff") }
                             ]

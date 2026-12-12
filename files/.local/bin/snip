@@ -1,0 +1,56 @@
+#!/bin/bash
+# snip — SUPER + SHIFT + S. Freeze the focused monitor and mark it up in Satty,
+# right there on the frozen screen: drag out the part you want (the crop tool
+# is selected, its handles resize it), draw on it (arrows, boxes, text,
+# numbered markers, blur, highlighter: the bottom bar picks colour and size),
+# then copy it (Enter, Ctrl+C or the copy button) or save it (Ctrl+S, to
+# ~/Pictures/Screenshots). Esc throws it away.
+#
+# The capture comes first, before anything maps or takes input, so whatever is
+# open - the shell's popups, an app's menu - is in the shot. The shell's
+# popups are closed right after: they sit on the overlay layer above the
+# editor, and their focus grab would keep the keyboard from it.
+#
+# The look and the defaults (palette, font, save path) are matugen-rendered:
+# ~/.config/matugen/templates/satty.{css,toml}. Without satty installed this
+# falls back to the plain region-to-clipboard grab.
+set -uo pipefail
+
+dir="${XDG_RUNTIME_DIR:-/tmp}/snip"
+mkdir -p "$dir"
+# one at a time: a second press while the editor is up does nothing. Only
+# this script holds the lock (fd 9): satty and wl-copy get it closed, since
+# wl-copy stays behind serving the copy and would hold it until the clipboard
+# changed, and every press until then would do nothing
+exec 9>"$dir/lock"
+flock -n 9 || exit 0
+
+if ! command -v satty >/dev/null; then
+    notify-send -a snip -i applets-screenshooter "Screenshot editor missing" "Install satty (sudo pacman -S satty); this one went straight to the clipboard."
+    geom=$(slurp) || exit 0
+    grim -g "$geom" - | wl-copy 9>&-
+    exit
+fi
+
+shot="$dir/shot-$$.png"
+trap 'rm -f "$shot"' EXIT
+# the focused monitor and its logical size: satty sizes its window from the
+# image otherwise, which is physical pixels and too big on a scaled monitor
+read -r mon lw lh < <(hyprctl -j monitors | jq -r '.[] | select(.focused)
+    | "\(.name) \((if .transform % 2 == 1 then .height else .width end) / .scale | round) \((if .transform % 2 == 1 then .width else .height end) / .scale | round)"')
+# PNG level 0: no compression, ~35 ms for a 1440p frame instead of ~250
+grim -l 0 ${mon:+-o "$mon"} "$shot" || exit 1
+qs ipc call overlays dismiss >/dev/null 2>&1
+
+mkdir -p "$HOME/Pictures/Screenshots"
+# org.chroma.Snip is what the Hyprland rule in conf/rules.lua matches: a
+# floating window over the whole monitor (the tiling is left alone) that satty
+# is told is fullscreen, no open animation, fully opaque - the screen freezes
+satty --filename "$shot" \
+      ${lw:+--resize "${lw}x${lh}"} \
+      --initial-tool crop \
+      --app-id org.chroma.Snip --title Snip \
+      --actions-on-enter save-to-clipboard \
+      --actions-on-escape exit \
+      --early-exit all \
+      9>&-

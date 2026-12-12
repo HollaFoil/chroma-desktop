@@ -13,7 +13,12 @@ Singleton {
     signal clipToggle()
     signal cheatsheetToggle()
     signal wallStripToggle()
+    // Every popup and overlay that holds a focus grab closes (the snip
+    // script asks, once its capture is taken, so a fullscreen editor can
+    // have the keyboard).
+    signal dismissAllRequested()
     function openSettings(page) { settingsRequested(page ?? "") }
+    function dismissAll() { dismissAllRequested() }
     function toggleNotifs() { notifsToggle() }
     function toggleLauncher() { launcherToggle() }
     function toggleClip() { clipToggle() }

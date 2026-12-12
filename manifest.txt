@@ -43,6 +43,7 @@ seed .config/hypr/hypridle.conf
 .local/bin/setwall
 .local/bin/gen-ohmyposh-template
 .local/bin/remote-desktop
+.local/bin/snip
 
 # gtk: GTK3 colours are a theme (imports adw-gtk3-dark, then the rendered
 # colors.css beside it) so the gtk-theme bounce repaints open windows live;
@@ -62,6 +63,10 @@ seed .config/hypr/hypridle.conf
 # icons (Adwaita recoloured into ~/.local/share/icons/Matugen)
 .config/matugen/templates/icon-colors.sh
 .local/bin/matugen-icons
+
+# snip (SUPER+SHIFT+S): satty, dressed as the shell
+.config/matugen/templates/satty.toml
+.config/matugen/templates/satty.css
 
 # kde / qt
 .config/kdeglobals

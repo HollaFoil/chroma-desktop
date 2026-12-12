@@ -147,6 +147,30 @@ for _, r in ipairs({
     })
 end
 
+-- The snip editor (~/.local/bin/snip opens satty over a frozen capture of the
+-- monitor, app id org.chroma.Snip). It floats, covering the whole monitor, so
+-- the tiled windows underneath never re-layout; it is told it is fullscreen
+-- (client state 2, internal 0: the SUPER+F trick), which is what switches
+-- satty to toolbars floating over a 1:1 image. suppress_event keeps a
+-- fullscreen request from making it real. No open animation and fully
+-- opaque, so it reads as the screen freezing in place. Satty opened on a
+-- file keeps its own class and the normal rules.
+hl.window_rule({
+    name     = "snip-editor",
+    match    = { class = "^(org\\.chroma\\.Snip)$" },
+    float    = true,
+    move     = "0 0",
+    size     = "100% 100%",
+    fullscreen_state = "0 2",
+    suppress_event = "fullscreen maximize",
+    no_anim  = true,
+    no_blur  = true,
+    no_shadow = true,
+    rounding = 0,
+    border_size = 0,
+    opacity  = "1.0 override 1.0 override 1.0 override",
+})
+
 -- Hyprland-run windowrule
 hl.window_rule({
     name  = "move-hyprland-run",

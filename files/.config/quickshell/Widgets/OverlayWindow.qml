@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import qs.Theme
+import qs.Services
 
 // A transparent surface over one whole output that hosts one card. The card
 // hangs under the bar at an anchor (placement "bar") or floats in the middle
@@ -58,6 +59,13 @@ PanelWindow {
         }
     }
     onOpenChanged: grab.active = open
+
+    // Overlays.dismissAll(): close for good. Twice, because an owner may spend
+    // the first close on something inside (Settings shuts its dropdown first).
+    Connections {
+        target: Overlays
+        function onDismissAllRequested() { for (let i = 0; i < 2 && root.open; i++) root.close() }
+    }
 
     MouseArea {
         anchors.fill: parent

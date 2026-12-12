@@ -142,3 +142,15 @@ output_path = '~/.config/mpv/script-opts/modernz.conf'
 # kdeconnect) additionally read kdeglobals -> Matugen.colors above.
 input_path = '~/.config/matugen/templates/qt6ct-colors.conf'
 output_path = '~/.config/qt6ct/colors/matugen.conf'
+
+[templates.satty]
+# The snip editor (~/.local/bin/snip, SUPER+SHIFT+S): its defaults and
+# annotation palette, and the stylesheet that dresses its toolbars as the
+# shell's cards. Satty reads both at startup, so the next snip has the new
+# colours; nothing to reload.
+input_path = '~/.config/matugen/templates/satty.toml'
+output_path = '~/.config/satty/config.toml'
+
+[templates.satty-css]
+input_path = '~/.config/matugen/templates/satty.css'
+output_path = '~/.config/satty/overrides.css'

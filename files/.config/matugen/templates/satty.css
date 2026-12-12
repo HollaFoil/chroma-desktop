@@ -1,0 +1,164 @@
+/*
+ * Satty, the snip editor, dressed as the shell. Rendered by matugen from
+ * ~/.config/matugen/templates/satty.css into ~/.config/satty/overrides.css
+ * (edit the template). The toolbars are the shell's frosted cards (slanted
+ * 24/10 corners, GeistMono bold), tools are its icon buttons (quiet until
+ * hovered, primary when picked), S/M/L are its pills. Satty reads this at
+ * startup; GTK Inspector (Ctrl+Shift+I in satty) shows what else can be
+ * styled.
+ */
+
+@define-color snip_surface {{colors.surface.default.hex}};
+@define-color snip_fg {{colors.on_surface.default.hex}};
+@define-color snip_fg_dim {{colors.on_surface_variant.default.hex}};
+@define-color snip_primary {{colors.primary.default.hex}};
+@define-color snip_primary_fg {{colors.on_primary.default.hex}};
+@define-color snip_primary_hover {{colors.primary_fixed.default.hex}};
+@define-color snip_high {{colors.surface_container_high.default.hex}};
+@define-color snip_highest {{colors.surface_container_highest.default.hex}};
+@define-color snip_lowest {{colors.surface_container_lowest.default.hex}};
+@define-color snip_outline {{colors.outline_variant.default.hex}};
+
+.toolbar,
+.toast {
+    font-family: "GeistMono Nerd Font Propo";
+    font-weight: bold;
+    font-size: 12px;
+}
+
+/* windowed (satty opened on a file): bars docked above and below the image */
+.outer_box {
+    background-color: @snip_surface;
+}
+.inner_box {
+    background-color: @snip_lowest;
+}
+.toolbar {
+    color: @snip_fg;
+    background-color: alpha(@snip_surface, 0.92);
+    padding: 5px 10px;
+}
+
+/* fullscreen (the snip): cards floating over the frozen screen, the top one
+   hanging under the bar like the shell's popups */
+.overlay .toolbar {
+    background-color: alpha(@snip_surface, 0.86);
+    box-shadow: 0 4px 18px alpha(black, 0.35);
+}
+.overlay .toolbar-top {
+    border-radius: 24px 10px 24px 10px;
+    margin-top: 43px;
+}
+.overlay .toolbar-bottom {
+    border-radius: 10px 24px 10px 24px;
+    margin-bottom: 14px;
+}
+
+/* tools and actions: the shell's IconButton */
+.toolbar button {
+    background: none;
+    background-color: transparent;
+    color: @snip_fg_dim;
+    border: none;
+    box-shadow: none;
+    border-radius: 10px;
+    min-width: 30px;
+    min-height: 30px;
+    padding: 0 4px;
+    margin: 0 1px;
+    outline-color: alpha(@snip_primary, 0.5);
+    transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+.toolbar button:hover {
+    background-color: alpha(@snip_primary, 0.15);
+    color: @snip_primary;
+}
+.toolbar button:active {
+    background-color: alpha(@snip_primary, 0.25);
+}
+.toolbar button:checked {
+    background-color: @snip_primary;
+    color: @snip_primary_fg;
+}
+.toolbar button:checked:hover {
+    background-color: @snip_primary_hover;
+}
+.toolbar button:disabled {
+    color: alpha(@snip_fg_dim, 0.35);
+    background-color: transparent;
+}
+button.editing {
+    color: @snip_primary;
+}
+
+/* S / M / L: the shell's pills */
+.toolbar button.text-button {
+    background-color: @snip_high;
+    color: @snip_fg;
+    min-height: 22px;
+    min-width: 0;
+    padding: 0 11px;
+    margin: 4px 2px;
+}
+.toolbar button.text-button:hover {
+    background-color: @snip_highest;
+}
+.toolbar button.text-button:checked {
+    background-color: @snip_primary;
+    color: @snip_primary_fg;
+}
+.toolbar button.text-button:checked:hover {
+    background-color: @snip_primary_hover;
+}
+
+/* the bottom bar's toggles (colour swatches, fill, round caps): picked is a
+   ring, not a fill, so the primary swatch does not drown in the highlight */
+.toolbar-bottom button:not(.text-button):hover {
+    background-color: alpha(@snip_fg, 0.12);
+}
+.toolbar-bottom button:not(.text-button):checked,
+.toolbar-bottom button:not(.text-button):checked:hover {
+    background-color: transparent;
+    color: @snip_fg;
+    box-shadow: inset 0 0 0 2px @snip_fg;
+}
+
+/* annotation size factor */
+.toolbar spinbutton {
+    background-color: @snip_high;
+    color: @snip_fg;
+    border: none;
+    box-shadow: none;
+    border-radius: 10px;
+    min-height: 26px;
+    margin: 2px 0;
+}
+.toolbar spinbutton text {
+    color: @snip_fg;
+}
+.toolbar spinbutton button {
+    background-color: transparent;
+    min-width: 24px;
+    min-height: 24px;
+    margin: 0;
+}
+.toolbar spinbutton button:hover {
+    background-color: alpha(@snip_primary, 0.15);
+}
+
+.toolbar separator {
+    background-color: alpha(@snip_outline, 0.6);
+    min-width: 1px;
+    margin: 7px 5px;
+}
+.toolbar label {
+    color: inherit;
+}
+
+/* "Copied to clipboard" and friends */
+.toast {
+    color: @snip_fg;
+    background-color: alpha(@snip_surface, 0.9);
+    border-radius: 12px;
+    padding: 6px 14px;
+}

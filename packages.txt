@@ -20,8 +20,9 @@ xdg-desktop-portal-gtk       # GTK portal backend (file dialogs, settings)
 kitty                        # terminal (SUPER+Q), also hosts btop in the dashboard
 wl-clipboard                 # wl-copy / wl-paste
 cliphist                     # clipboard history behind the shell's clipboard picker (SUPER+SHIFT+C)
-grim                         # screenshots
-slurp                        # region selection for screenshots
+grim                         # screenshots (snip freezes the screen with it)
+slurp                        # region selection: the recorder's region picker, snip without satty
+satty                        # snip's editor (SUPER+SHIFT+S): crop, draw, copy, save; themed by matugen
 pipewire                     # audio
 pipewire-pulse               # PulseAudio shim for the apps
 wireplumber                  # wpctl volume keys

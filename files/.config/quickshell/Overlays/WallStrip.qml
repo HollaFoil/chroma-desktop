@@ -38,6 +38,7 @@ PanelWindow {
     // see Widgets/OverlayWindow: a click anywhere outside clears the grab and closes the strip
     HyprlandFocusGrab { id: grab; windows: [win]; onCleared: win.isOpen = false }
     onIsOpenChanged: grab.active = isOpen
+    Connections { target: Overlays; function onDismissAllRequested() { win.isOpen = false } }
 
     function show() {
         const focused = Hyprland.focusedMonitor

@@ -74,6 +74,7 @@ ShellRoot {
         target: "osd"
         function volume(): void { const s = Audio.defaultSink; Osd.armed = true; Osd.show("volume", Audio.speakerIcon(Audio.pct(s), s && s.audio && s.audio.muted), Math.min(1, s && s.audio ? s.audio.volume : 0), s && s.audio ? s.audio.muted : false) }
     }
+    IpcHandler { target: "overlays"; function dismiss(): void { Overlays.dismissAll() } }
     IpcHandler { target: "launcher"; function toggle(): void { launcherLoader.item.toggle() } }
     IpcHandler { target: "clip"; function toggle(): void { clipLoader.item.toggle() } }
     IpcHandler {
