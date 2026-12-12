@@ -61,9 +61,26 @@ local ARROWS = { "left", "right", "up", "down" }
 A.define({ id = "win.focus", name = "Move focus", category = "Windows",
            params = ARROWS, params_label = "Arrows", keys = { mainMod },
            run = function(dir) return hl.dsp.focus({ direction = dir }) end })
+-- Hyprland refuses to move a fullscreen window by direction ("Can't move
+-- fullscreen window"), but moving it to the monitor in that direction works
+-- and keeps it fullscreen (verified with a fullscreen Unity player: it landed
+-- on the other output and re-created its swapchain at that output's size). So
+-- the same key does that for a fullscreen window. pcall: the monitor move
+-- errors when there is nothing in that direction, and that is not worth a
+-- warning.
+local MONITOR_DIR = { left = "l", right = "r", up = "u", down = "d" }
 A.define({ id = "win.move", name = "Move window", category = "Windows",
            params = ARROWS, params_label = "Arrows", keys = { mainMod .. " + SHIFT" },
-           run = function(dir) return hl.dsp.window.move({ direction = dir }) end })
+           run = function(dir)
+               return function()
+                   local w = hl.get_active_window()
+                   if w and w.fullscreen ~= 0 then
+                       pcall(hl.dispatch, hl.dsp.window.move({ monitor = MONITOR_DIR[dir] }))
+                   else
+                       hl.dispatch(hl.dsp.window.move({ direction = dir }))
+                   end
+               end
+           end })
 
 -- Cycle windows on the current workspace (there was no alt-tab bind at all).
 -- Forward only: cycle_next accepts "prev" / { prev = true } / { last = true }
@@ -77,6 +94,35 @@ A.define({ id = "win.cycle", name = "Cycle windows on this workspace", category 
 A.define({ id = "win.drag", name = "Move window (drag)", category = "Windows",
            keys = { mainMod .. " + mouse:272" }, keys_label = mainMod .. " + LMB drag",
            run = hl.dsp.window.drag(), flags = { mouse = true } })
+
+-- The same gesture on a fullscreen window. Hyprland rejects the drag itself,
+-- and taking the window out of fullscreen for the duration is worse: the
+-- client relayouts twice and restoring fullscreen afterwards put the window
+-- back on its original monitor when tried. What does work on a fullscreen
+-- window is a monitor-targeted move, so: press remembers the fullscreen window
+-- under the pointer, release moves it to the monitor the pointer is over now.
+-- Nothing happens for tiled/floating windows (win.drag handles those) or when
+-- the pointer is released over the same monitor. Two hidden actions because a
+-- bind is press or release, not both; they share win.drag's default keys.
+local fullscreen_drag = nil
+A.define({ id = "win.drag_fullscreen_press", name = "Move fullscreen window (drag, press)", category = "Windows",
+           keys = { mainMod .. " + mouse:272" }, cheatsheet = false,
+           run = function()
+               fullscreen_drag = nil
+               local m = hl.get_monitor_at_cursor()
+               local ws = m and m.active_workspace
+               local w = ws and ws.fullscreen_window
+               if w then fullscreen_drag = { address = w.address, monitor = m.name } end
+           end })
+A.define({ id = "win.drag_fullscreen_release", name = "Move fullscreen window (drag, release)", category = "Windows",
+           keys = { mainMod .. " + mouse:272" }, cheatsheet = false, flags = { release = true },
+           run = function()
+               local d = fullscreen_drag
+               fullscreen_drag = nil
+               local m = hl.get_monitor_at_cursor()
+               if not d or not m or m.name == d.monitor then return end
+               pcall(hl.dispatch, hl.dsp.window.move({ window = "address:" .. d.address, monitor = m.name }))
+           end })
 A.define({ id = "win.resize_drag", name = "Resize window (drag)", category = "Windows",
            keys = { mainMod .. " + mouse:273" }, keys_label = mainMod .. " + RMB drag",
            run = hl.dsp.window.resize(), flags = { mouse = true } })
