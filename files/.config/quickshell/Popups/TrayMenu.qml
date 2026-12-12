@@ -29,6 +29,7 @@ ColumnLayout {
             id: entry
             required property var modelData
             Layout.fillWidth: true
+            implicitWidth: modelData.isSeparator ? 0 : row.implicitWidth
             implicitHeight: modelData.isSeparator ? sep.implicitHeight : row.implicitHeight
             Divider { id: sep; visible: entry.modelData.isSeparator; width: parent.width; gap: 3 }
             ListRow {
