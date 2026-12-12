@@ -8,6 +8,7 @@ import Quickshell.Hyprland
 // and exclude, merged sources), wf-recorder otherwise (one audio source).
 // Target: a whole screen, a window (picked with slurp from the client list)
 // or a region (drawn with slurp). Files go to ~/Videos/Recordings.
+// Instant replay (gpu-screen-recorder only) is further down.
 Singleton {
     id: root
     property bool haveGsr: false
@@ -29,11 +30,22 @@ Singleton {
     property var apps: []                     // application names for only/except
     property int fps: 60
     property string encoder: "auto"          // auto (GPU, CPU if the GPU cannot) | cpu   (gpu-screen-recorder only)
+    property string replayMode: "game"        // off | game | always
+    property int replaySeconds: 60
+    property bool replayDesktop: true         // replay has its own audio options
+    property bool replayMic: false
+    property bool replayNoDiscord: false      // desktop audio without the voice chat
     readonly property string statePath: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/quickshell/recorder.json"
     FileView { id: state; path: root.statePath; printErrors: false
         onLoaded: { try { const j = JSON.parse(text()); root.target = j.target ?? root.target; root.screenName = j.screenName ?? ""; root.desktopAudio = j.desktopAudio ?? true
-                          root.micAudio = j.micAudio ?? false; root.appMode = j.appMode ?? "all"; root.apps = j.apps ?? []; root.fps = j.fps ?? 60; root.encoder = j.encoder ?? "auto" } catch (e) {} } }
-    function save() { state.setText(JSON.stringify({ target, screenName, desktopAudio, micAudio, appMode, apps, fps, encoder }, null, 1)) }
+                          root.micAudio = j.micAudio ?? false; root.appMode = j.appMode ?? "all"; root.apps = j.apps ?? []; root.fps = j.fps ?? 60; root.encoder = j.encoder ?? "auto"
+                          root.replayMode = j.replayMode ?? "game"; root.replaySeconds = j.replaySeconds ?? 60
+                          root.replayDesktop = j.replayDesktop ?? true; root.replayMic = j.replayMic ?? false; root.replayNoDiscord = j.replayNoDiscord ?? false } catch (e) {} } }
+    function save() {
+        state.setText(JSON.stringify({ target, screenName, desktopAudio, micAudio, appMode, apps, fps, encoder,
+                                       replayMode, replaySeconds, replayDesktop, replayMic, replayNoDiscord }, null, 1))
+        replaySync.restart()
+    }
     function toggleApp(name) { const i = apps.indexOf(name); apps = i >= 0 ? apps.filter(a => a !== name) : apps.concat([name]); save() }
 
     Timer { interval: 1000; running: root.recording; repeat: true; onTriggered: root.elapsed = Math.floor((Date.now() - root.startedAt) / 1000) }
@@ -68,14 +80,8 @@ Singleton {
             if (encoder === "cpu") cmd.push("-encoder", "cpu")
             if (where.output) cmd.push("-w", where.output)
             else { const m = where.geometry.match(/(\d+),(\d+) (\d+)x(\d+)/); cmd.push("-w", "region", "-region", m[3] + "x" + m[4] + "+" + m[1] + "+" + m[2]) }
-            const srcs = []
-            if (desktopAudio) {
-                if (appMode === "only") for (const a of apps) srcs.push("app:" + a)
-                else if (appMode === "except") { if (apps.length) srcs.push("app-inverse:" + apps.join("|app-inverse:")); else srcs.push("default_output") }
-                else srcs.push("default_output")
-            }
-            if (micAudio) srcs.push("default_input")
-            if (srcs.length) cmd.push("-a", srcs.join("|"))
+            const a = gsrAudio(desktopAudio, micAudio, appMode, apps)
+            if (a) cmd.push("-a", a)
         } else {
             cmd = ["wf-recorder", "-f", outFile, "-r", String(fps)]
             if (where.output) cmd.push("-o", where.output); else cmd.push("-g", where.geometry)
@@ -86,6 +92,17 @@ Singleton {
             }
         }
         return cmd
+    }
+    // gpu-screen-recorder's -a value, "" for none
+    function gsrAudio(desktopAudio, micAudio, appMode, apps) {
+        const srcs = []
+        if (desktopAudio) {
+            if (appMode === "only") for (const a of apps) srcs.push("app:" + a)
+            else if (appMode === "except") { if (apps.length) srcs.push("app-inverse:" + apps.join("|app-inverse:")); else srcs.push("default_output") }
+            else srcs.push("default_output")
+        }
+        if (micAudio) srcs.push("default_input")
+        return srcs.join("|")
     }
     function launch(where) {
         Proc.run(["mkdir", "-p", dir], () => {
@@ -122,4 +139,97 @@ Singleton {
         }
     }
     Component.onCompleted: Proc.sh("command -v gpu-screen-recorder", (c) => { haveGsr = c === 0 })
+
+    // ── instant replay ──
+    // A gpu-screen-recorder replay buffer: the last replaySeconds stay in RAM
+    // and saveReplay() (SUPER+G) writes them to ~/Videos/Replays, where
+    // ~/.local/bin/replay-saved announces the clip (trim, shrink for Discord).
+    // "game" runs it while a window has the `game` tag (hypr/conf/games.lua),
+    // on that window's monitor; "always" on the record screen, else the
+    // monitor focused when it starts. Frame rate and encoder are recording's,
+    // audio is its own; changing any of them restarts it (the buffer starts
+    // over). H.264 + AAC so clips play in Discord as they are, CBR so
+    // the RAM use is fixed, a keyframe a second so LosslessCut cuts close.
+    property bool replaying: false
+    property string replayOn: ""              // the monitor the buffer records
+    property var replayWant: null             // the command it should be running, null = none
+    property string replayFailed: ""          // a command that died on its own is not retried until something changes
+    readonly property string replayDir: Quickshell.env("HOME") + "/Videos/Replays"   // gsr creates it
+    readonly property string replaySock: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/gsr-replay.sock"
+    readonly property var discordApps: ["vesktop", "discord", "Discord", "webcord", "equibop"]
+    readonly property var replayEvents: ["openwindow", "closewindow", "movewindowv2", "activewindowv2", "fullscreen", "monitoraddedv2", "monitorremovedv2"]
+    Connections { target: Hyprland; function onRawEvent(ev) { if (root.replayEvents.indexOf(ev.name) >= 0) replaySync.restart() } }
+    // tags land a moment after a window opens
+    Timer { id: replaySync; interval: 800; onTriggered: root.syncReplay() }
+    onHaveGsrChanged: replaySync.restart()
+
+    function replaySpan() { return replaySeconds < 60 ? replaySeconds + " s" : (replaySeconds / 60) + " min" }
+    function syncReplay() {
+        if (!haveGsr || replayMode === "off") { wantReplay(""); return }
+        if (replayMode === "always") {
+            const focused = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
+            wantReplay(screenName || (replayProc.running ? replayOn : focused))
+            return
+        }
+        Hypr.json(["clients"], clients => {
+            const game = (clients ?? []).find(c => (c.tags ?? []).some(t => t.replace(/\*$/, "") === "game"))
+            const mon = game ? Hyprland.monitors.values.find(m => m.id === game.monitor) : null
+            root.wantReplay(mon ? mon.name : "")
+        })
+    }
+    function replayCommand(mon) {
+        const cmd = ["gpu-screen-recorder", "-w", mon, "-f", String(fps), "-c", "mp4", "-k", "h264", "-ac", "aac",
+                     "-r", String(replaySeconds), "-replay-storage", "ram", "-bm", "cbr", "-q", "40000", "-keyint", "1",
+                     "-o", replayDir, "-ipc", replaySock, "-sc", Quickshell.env("HOME") + "/.local/bin/replay-saved",
+                     "-v", "no", "-fallback-cpu-encoding", "yes"]
+        if (encoder === "cpu") cmd.push("-encoder", "cpu")
+        const a = gsrAudio(replayDesktop, replayMic, replayNoDiscord ? "except" : "all", discordApps)
+        if (a) cmd.push("-a", a)
+        return cmd
+    }
+    // mon "" stops it; a different command restarts it
+    function wantReplay(mon) {
+        replayWant = mon ? replayCommand(mon) : null
+        if (!replayWant) replayFailed = ""
+        if (replayProc.running) {
+            if (JSON.stringify(replayProc.command) !== JSON.stringify(replayWant) && !replayProc.stopping) {
+                replayProc.stopping = true
+                Proc.detach(["kill", "-INT", String(replayProc.processId)])
+            }
+        } else startReplay()
+    }
+    function startReplay() {
+        if (!replayWant || replayProc.running || JSON.stringify(replayWant) === replayFailed) return
+        replayFailed = ""
+        replayOn = replayWant[replayWant.indexOf("-w") + 1]
+        replayProc.command = replayWant
+        replayProc.running = true
+    }
+    function saveReplay() {
+        if (!replaying) {
+            Notify.send("Instant replay is not running",
+                        replayMode === "off" ? "Turn it on in the record panel." : replayMode === "game" ? "It runs while a game is open." : (status || "It has not started."),
+                        "camera-video-symbolic")
+            return
+        }
+        Proc.run(["gsr-cli", "-ipc", replaySock, "save-replay"], (code, out, err) => {
+            if (code !== 0) Notify.send("Replay not saved", (err || out).trim() || "gsr-cli failed", "dialog-error")
+        })
+    }
+    Process {
+        id: replayProc
+        property bool stopping: false
+        property string err: ""
+        stderr: StdioCollector { onStreamFinished: replayProc.err = text }
+        onStarted: root.replaying = true
+        onExited: (code, st) => {
+            root.replaying = false
+            if (!stopping) {
+                root.replayFailed = JSON.stringify(command)
+                root.status = "instant replay stopped (" + code + "): " + (err.trim().split("\n").pop() || "see journal")
+            }
+            stopping = false
+            root.startReplay()
+        }
+    }
 }

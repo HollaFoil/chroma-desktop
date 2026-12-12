@@ -1,0 +1,25 @@
+#!/bin/bash
+# replay-saved FILE — gpu-screen-recorder's -sc hook for the shell's instant
+# replay (Services/Recorder.qml). Announces the clip: clicking it opens it in
+# the Clips window (SUPER+SHIFT+G, where every clip stays), or shrink it for
+# Discord or show it in the folder straight from here.
+
+# gsr's stdout/stderr are the shell's pipes; nothing started from here may hold them
+exec </dev/null >/dev/null 2>&1
+f=$1
+[ -f "$f" ] || exit 0
+bin=$(dirname "$(readlink -f "$0")")
+
+secs=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$f" | cut -d. -f1)
+mb=$(( $(stat -c %s "$f") / 1000000 ))
+case $(notify-send -a Clips -i camera-video-symbolic \
+        -A default=Edit -A edit=Edit -A discord="Shrink for Discord" -A show="Show in folder" \
+        "Replay saved" "${f##*/} · ${secs:-?} s · $mb MB") in
+    default|edit) exec qs ipc call clips open "$f" ;;
+    discord) exec "$bin/clip-export" --discord "$f" ;;
+    show)
+        uri=$(gio info "$f" | sed -n 's/^uri: //p')
+        uri=${uri//\'/%27}   # gio leaves quotes alone; the GVariant string below cannot hold one
+        gdbus call --session --dest org.freedesktop.FileManager1 --object-path /org/freedesktop/FileManager1 \
+            --method org.freedesktop.FileManager1.ShowItems "['$uri']" "" || exec xdg-open "${f%/*}" ;;
+esac

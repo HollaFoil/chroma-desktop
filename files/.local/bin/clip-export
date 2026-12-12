@@ -1,0 +1,156 @@
+#!/bin/bash
+# clip-export [--discord] [--from S] [--to S] [--progress] FILE...
+# Cuts a clip to the frame and re-encodes it on the GPU (VA-API, x264 when that
+# fails), H.264 + AAC so Discord plays it inline, beside the original:
+#   default    the source's quality                         NAME-cut.mp4
+#   --discord  under CLIP_LIMIT_MB (default 50, Nitro Basic) NAME-discord.mp4
+# --progress is the shell's Clips window: "progress 0.42" lines, then
+# "saved PATH" or "error TEXT", and no notifications.
+set -uo pipefail
+
+limit=$(( ${CLIP_LIMIT_MB:-50} * 1000 * 1000 ))
+audio_kbps=128
+discord=0 from="" to="" progress=0
+while [ $# -gt 0 ]; do
+    case $1 in
+        --discord) discord=1 ;;
+        --from) from=$2; shift ;;
+        --to) to=$2; shift ;;
+        --progress) progress=1 ;;
+        --) shift; break ;;
+        -*) echo "clip-export: unknown option $1" >&2; exit 2 ;;
+        *) break ;;
+    esac
+    shift
+done
+[ $# -gt 0 ] || { echo "usage: clip-export [--discord] [--from S] [--to S] [--progress] FILE..." >&2; exit 2; }
+
+notify() { [ "$progress" = 1 ] || notify-send -a Clips -i camera-video-symbolic "$@"; }
+fail() { if [ "$progress" = 1 ]; then echo "error $1"; else notify "Export failed" "$1"; fi; }
+
+show_in_folder() {
+    local uri
+    uri=$(gio info "$1" 2>/dev/null | sed -n 's/^uri: //p')
+    uri=${uri//\'/%27}   # gio leaves quotes alone; the GVariant string below cannot hold one
+    gdbus call --session --dest org.freedesktop.FileManager1 --object-path /org/freedesktop/FileManager1 \
+        --method org.freedesktop.FileManager1.ShowItems "['$uri']" "" >/dev/null 2>&1 || xdg-open "${1%/*}"
+}
+
+# NAME-SUFFIX.mp4, or NAME-SUFFIX-2.mp4 and up when that is taken
+free_name() {
+    local base="${1%.*}-$2" n=2 out
+    out="$base.mp4"
+    while [ -e "$out" ]; do out="$base-$n.mp4"; n=$((n + 1)); done
+    echo "$out"
+}
+
+# ffmpeg's -progress output as "progress 0.xx" lines
+report() {
+    local total_us=$1 line
+    while IFS= read -r line; do
+        [[ $line == out_time_us=* ]] || continue
+        [ "$progress" = 1 ] && awk -v t="${line#*=}" -v d="$total_us" 'BEGIN { if (t > 0) printf "progress %.3f\n", (t > d ? d : t) / d }'
+    done
+}
+
+# $1 video kb/s, or "q" for a fixed high quality that gives up at the size
+# limit; $2 output height (0 keeps the source's), $3 start, $4 seconds; writes $part
+encode() {
+    local vf=() sw=() span=(-ss "$3" -t "$4") rate=() xrate=() cap=()
+    if [ "$2" -gt 0 ]; then vf=(-vf "format=nv12|vaapi,hwupload,scale_vaapi=w=-2:h=$2"); sw=(-vf "scale=-2:$2")
+    else vf=(-vf "format=nv12|vaapi,hwupload"); fi
+    if [ "$1" = q ]; then rate=(-rc_mode CQP -qp 20); xrate=(-crf 20); cap=(-fs "$limit")
+    else rate=(-rc_mode VBR -b:v "${1}k" -maxrate "$(( $1 * 3 / 2 ))k" -bufsize "$(( $1 * 2 ))k"); xrate=("${rate[@]:2}"); fi
+    local tail=(-c:a aac -b:a "${audio_kbps}k" -ac 2 -movflags +faststart "${cap[@]}" -progress pipe:1 -nostats -f mp4 "$part")
+    local us
+    us=$(awk -v s="$4" 'BEGIN { printf "%d", s * 1000000 }')
+    { nice -n 19 ffmpeg -nostdin -v error -y -init_hw_device vaapi=va -filter_hw_device va \
+        -hwaccel vaapi -hwaccel_device va -hwaccel_output_format vaapi "${span[@]}" -i "$in" \
+        "${vf[@]}" -c:v h264_vaapi "${rate[@]}" "${tail[@]}" ||
+      nice -n 19 ffmpeg -nostdin -v error -y "${span[@]}" -i "$in" \
+        "${sw[@]}" -c:v libx264 -preset veryfast -pix_fmt yuv420p "${xrate[@]}" "${tail[@]}"
+    } | report "$us"
+    return "${PIPESTATUS[0]}"
+}
+
+export_one() {
+    in=$1
+    local name=${in##*/} dur height size codecs
+    dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$in" 2>/dev/null)
+    height=$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$in" 2>/dev/null)
+    if [ -z "$dur" ] || [ -z "$height" ]; then fail "$name is not a video"; return 1; fi
+    size=$(stat -c %s "$in")
+
+    # the span in seconds, clamped to the clip
+    local a b span
+    a=$(awk -v f="${from:-0}" -v d="$dur" 'BEGIN { f += 0; if (f < 0) f = 0; if (f > d) f = d; printf "%.3f", f }')
+    b=$(awk -v t="${to:-$dur}" -v d="$dur" 'BEGIN { t += 0; if (t > d || t <= 0) t = d; printf "%.3f", t }')
+    span=$(awk -v a="$a" -v b="$b" 'BEGIN { printf "%.3f", b - a }')
+    local ms
+    ms=$(awk -v s="$span" 'BEGIN { printf "%d", s * 1000 }')
+    (( ms >= 100 )) || { fail "the cut is empty"; return 1; }
+
+    # a whole clip that already fits needs nothing done
+    codecs=$(ffprobe -v error -show_entries stream=codec_name -of csv=p=0 "$in" | sort -u | tr '\n' ' ')
+    if [ "$discord" = 1 ] && [ -z "$from$to" ] && [ "$size" -le "$limit" ] && [[ "$codecs" =~ ^(aac\ )?h264\ $ ]]; then
+        finish "Already fits Discord" "$in"
+        return 0
+    fi
+
+    local src_kbps kbps h=0 out
+    src_kbps=$(( size * 8 / $(awk -v d="$dur" 'BEGIN { printf "%d", d * 1000 + 1 }') ))
+    if [ "$discord" = 1 ]; then
+        # 90% of the limit over the span, minus the audio; never above the source
+        kbps=$(( limit * 8 * 9 / 10 / ms - audio_kbps ))
+        (( kbps > src_kbps )) && kbps=$src_kbps
+        (( kbps > 20000 )) && kbps=20000
+        if (( kbps < 1500 )); then
+            fail "Too long for Discord: cut it under $(( limit * 8 * 9 / 10 / (1500 + audio_kbps) / 1000 )) s."
+            return 1
+        fi
+        if (( kbps < 6000 )); then h=720; elif (( kbps < 12000 )); then h=1080; fi
+        (( h >= height )) && h=0
+        out=$(free_name "$in" discord)
+    else
+        kbps=$(( src_kbps > 60000 ? 60000 : src_kbps ))
+        out=$(free_name "$in" cut)
+    fi
+    part="$out.part"
+
+    [ "$discord" = 1 ] && notify -e "Shrinking for Discord" "$name"
+    # easy footage (a desktop, a menu) fits at full size and high quality, so
+    # that goes first; ffmpeg stops at the limit when it does not, cut short
+    if [ "$discord" = 1 ] && encode q 0 "$a" "$span" && [ "$(stat -c %s "$part")" -lt "$limit" ] &&
+       awk -v got="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$part")" -v want="$span" 'BEGIN { exit !(got >= want - 0.1) }'; then
+        mv -f "$part" "$out"
+        finish "Ready for Discord" "$out"
+        return 0
+    fi
+    local try
+    for try in 1 2 3; do
+        if ! encode "$kbps" "$h" "$a" "$span"; then rm -f "$part"; fail "ffmpeg could not encode $name"; return 1; fi
+        [ "$discord" = 0 ] || [ "$(stat -c %s "$part")" -le "$limit" ] && break
+        kbps=$(( kbps * 85 / 100 ))
+    done
+    if [ "$discord" = 1 ] && [ "$(stat -c %s "$part")" -gt "$limit" ]; then
+        rm -f "$part"; fail "$name is still over the limit; cut it shorter."; return 1
+    fi
+    mv -f "$part" "$out"
+    finish "$([ "$discord" = 1 ] && echo "Ready for Discord" || echo "Cut saved")" "$out"
+}
+
+# "saved PATH" for the shell, else a notification whose action shows the file
+finish() {
+    if [ "$progress" = 1 ]; then echo "saved $2"; return; fi
+    local mb
+    mb=$(awk -v s="$(stat -c %s "$2")" 'BEGIN { printf "%.1f", s / 1000000 }')
+    (
+        case $(notify -A default="Show in folder" -A show="Show in folder" "$1" "${2##*/} · $mb MB") in
+            default|show) show_in_folder "$2" ;;
+        esac
+    ) &
+}
+
+status=0
+for f in "$@"; do export_one "$f" || status=1; done
+exit $status

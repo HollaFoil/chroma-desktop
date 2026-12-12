@@ -35,6 +35,7 @@ ShellRoot {
     }
 
     LazyLoader { id: settingsLoader; loading: true; SettingsWindow { allowedScreens: shell.screens } }
+    LazyLoader { id: clipsLoader; loading: true; ClipsWindow {} }
     LazyLoader { id: notifsLoader; loading: true; ControlCenter { allowedScreens: shell.screens } }
     LazyLoader { id: launcherLoader; loading: true; AppLauncher { allowedScreens: shell.screens } }
     LazyLoader { id: clipLoader; loading: true; ClipPicker { allowedScreens: shell.screens } }
@@ -61,6 +62,14 @@ ShellRoot {
         function start(): void { Recorder.start() }
         function stop(): void { Recorder.stop() }
         function recording(): bool { return Recorder.recording }
+        function saveReplay(): void { Recorder.saveReplay() }
+        function replaying(): bool { return Recorder.replaying }
+    }
+    IpcHandler {
+        target: "clips"
+        function toggle(): void { clipsLoader.item.toggle() }
+        // a clip's path, or "" for the one last shown (the newest at first)
+        function open(path: string): void { clipsLoader.item.show(path) }
     }
     IpcHandler {
         target: "lock"

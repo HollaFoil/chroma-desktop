@@ -1,0 +1,8 @@
+[Nemo Action]
+Name=Shrink for Discord
+Comment=Re-encode to fit Discord's upload limit (~/.local/bin/clip-export --discord)
+Exec=sh -c '"$HOME/.local/bin/clip-export" --discord "$@"' clip-export %F
+Icon-Name=camera-video-symbolic
+Selection=notnone
+Mimetypes=video/*;
+Dependencies=ffmpeg;ffprobe;

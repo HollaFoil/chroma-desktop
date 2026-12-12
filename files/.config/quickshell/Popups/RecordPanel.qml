@@ -146,4 +146,57 @@ ColumnLayout {
             onClicked: { Popups.close(); if (Recorder.recording) Recorder.stop(); else Recorder.start() }
         }
     }
+
+    // instant replay: same frame rate and encoder as above, its own audio
+    Divider { Layout.fillWidth: true; visible: Recorder.haveGsr }
+    ColumnLayout {
+        id: replay
+        Layout.fillWidth: true
+        visible: Recorder.haveGsr
+        spacing: Tokens.sp2
+        readonly property var modes: ["off", "game", "always"]
+        readonly property var spans: [30, 60, 120, 300]
+        readonly property string saveKey: Binds.keysOf("util.replay").map(k => Binds.prettyCombo(k))[0] ?? ""
+        SectionHeader {
+            glyph: "󰑙"; title: "Instant replay"; inactive: !Recorder.replaying
+            Layout.fillWidth: true
+            Label {
+                text: Recorder.replaying ? "keeping " + Recorder.replaySpan() + " of " + Recorder.replayOn
+                    : Recorder.replayMode === "game" ? "waiting for a game" : Recorder.replayMode === "off" ? "off" : "starting"
+                size: Tokens.fontSizeTiny; dim: true; regular: true
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Label { text: "Runs"; size: Tokens.fontSizeSmall; Layout.preferredWidth: 90 }
+            Segmented { model: ["Off", "While gaming", "Always"]; current: replay.modes.indexOf(Recorder.replayMode); onPicked: i => { Recorder.replayMode = replay.modes[i]; Recorder.save() } }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Label { text: "Keeps"; size: Tokens.fontSizeSmall; Layout.preferredWidth: 90 }
+            Segmented { model: ["30 s", "1 min", "2 min", "5 min"]; current: replay.spans.indexOf(Recorder.replaySeconds); onPicked: i => { Recorder.replaySeconds = replay.spans[i]; Recorder.save() } }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Label { text: "Desktop audio"; size: Tokens.fontSizeSmall; Layout.fillWidth: true }
+            Toggle { checked: Recorder.replayDesktop; onToggled: v => { Recorder.replayDesktop = v; Recorder.save() } }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            visible: Recorder.replayDesktop
+            Label { text: "Leave out Discord"; size: Tokens.fontSizeSmall; Layout.fillWidth: true }
+            Toggle { checked: Recorder.replayNoDiscord; onToggled: v => { Recorder.replayNoDiscord = v; Recorder.save() } }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Label { text: "Microphone"; size: Tokens.fontSizeSmall; Layout.fillWidth: true }
+            Toggle { checked: Recorder.replayMic; onToggled: v => { Recorder.replayMic = v; Recorder.save() } }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Label { text: "→ ~/Videos/Replays" + (replay.saveKey ? "  ·  " + replay.saveKey + " saves" : ""); size: Tokens.fontSizeTiny; dim: true; regular: true; Layout.fillWidth: true; elide: Text.ElideRight }
+            Pill { text: "󰆓  Save replay"; enabled: Recorder.replaying; onClicked: { Popups.close(); Recorder.saveReplay() } }
+            Pill { text: "󰕧  Clips"; onClicked: { Popups.close(); Clips.open("") } }
+        }
+    }
 }

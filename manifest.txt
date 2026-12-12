@@ -68,6 +68,13 @@ seed .config/hypr/hypridle.conf
 .config/matugen/templates/satty.toml
 .config/matugen/templates/satty.css
 
+# instant replay (record panel, SUPER+G saves) and the Clips window
+# (SUPER+SHIFT+G): the saved-clip notification, cutting and shrinking for
+# Discord (also Nemo's right-click menu)
+.local/bin/replay-saved
+.local/bin/clip-export
+.local/share/nemo/actions/clip-discord.nemo_action
+
 # kde / qt
 .config/kdeglobals
 .config/matugen/templates/Matugen.colors

@@ -22,7 +22,7 @@ PageBody {
         Repeater {
             model: [
                 { key: "bar.media",   label: "Media",            hint: "Spotify transport, its volume and the track; only while something is loaded" },
-                { key: "bar.record",  label: "Recording button", hint: "A dot that turns red and counts while the screen is recorded" },
+                { key: "bar.record",  label: "Recording button", hint: "A dot that turns red and counts while the screen is recorded, tinted while instant replay runs" },
                 { key: "bar.chips",   label: "Status chips",     hint: "Chips other programs put in ~/.local/state/quickshell/chips (a job queue, a build); only while there are any" },
                 { key: "bar.tray",    label: "Tray",             hint: "Status icons of running apps; only while there are any" },
                 { key: "bar.stats",   label: "System stats",     hint: "CPU load, GPU load and die temperature" },

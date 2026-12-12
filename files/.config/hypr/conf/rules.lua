@@ -147,6 +147,18 @@ for _, r in ipairs({
     })
 end
 
+-- The shell's Clips window (SUPER+SHIFT+G, Overlays/ClipsWindow.qml) floats
+-- in the middle like the viewers, opaque so the video is not see-through; its
+-- own background is the translucent part.
+hl.window_rule({
+    name   = "float-qs-clips",
+    match  = { class = "^(org\\.quickshell)$", title = "^(Clips)$" },
+    float  = true,
+    center = true,
+    size   = "66% 74%",
+    opacity = "1.0 override 1.0 override 1.0 override",
+})
+
 -- The snip editor (~/.local/bin/snip opens satty over a frozen capture of the
 -- monitor, app id org.chroma.Snip). It floats, covering the whole monitor, so
 -- the tiled windows underneath never re-layout; it is told it is fullscreen
