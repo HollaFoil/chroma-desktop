@@ -20,7 +20,9 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "qs-desktop"
     WlrLayershell.layer: WlrLayer.Bottom
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+    // the keyboard only while something here takes typing: held on hover over the
+    // bare desktop, it opened every new window unfocused and skipped its rules
+    WlrLayershell.keyboardFocus: Desktop.editMode || frames.instances.some(f => f.typing) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     // one menu at a time, across screens: a press on any bare desktop closes it
     readonly property bool menuOpen: Desktop.menuScreen === modelData.name

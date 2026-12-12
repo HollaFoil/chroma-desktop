@@ -20,6 +20,9 @@ Item {
     readonly property bool selected: Desktop.selected === w.id
     readonly property var cat: Desktop.catalogue[w.type] || { name: w.type, options: [] }
     property bool optionsOpen: false
+    // a widget that takes typing (Notes) gets the layer the keyboard while hovered
+    readonly property bool typing: cat.typing === true && hover.hovered
+    HoverHandler { id: hover }
 
     function placeX() { return w.x < 0 ? screenW + w.x - width : w.x }
     function placeY() { return w.y < 0 ? screenH + w.y - height : w.y }
